@@ -9,4 +9,23 @@ function showRole(key){selected=key;const r=roles[key];q("#rname").textContent=r
 document.querySelectorAll(".back")[0].onclick=()=>showOnly("roles");document.querySelectorAll(".back")[1].onclick=()=>showOnly("role");
 q("#start").onclick=()=>{step=1;const r=roles[selected];q("#steps").innerHTML=`<div class="step active" data-step="1"><label class="field">Minecraft username<input name="minecraft" required></label><label class="field">Discord username<input name="discord" required></label><label class="field">Age range<select name="age" required><option value="">Choose one</option><option>Under 13</option><option>13–15</option><option>16–17</option><option>18+</option></select></label><label class="field">Time zone<input name="timezone" required></label><label class="field">Availability / activity<textarea name="availability" required></textarea></label></div><div class="step" data-step="2"><p>Selected role:</p><h3>${r.icon} ${r.name}</h3></div><div class="step" data-step="3">${r.q.map(([n,t])=>`<label class="field">${t}<textarea name="${n}" required></textarea></label>`).join("")}</div><div class="step" data-step="4"><label class="field">Why do you want to join the Beyond SMP team?<textarea name="why" required></textarea></label><label class="field">Why should we choose you?<textarea name="choose" required></textarea></label><label class="field">Anything else you'd like us to know?<textarea name="anything"></textarea></label></div>`;render();showOnly("form");scrollTo(0,0)};
 function render(){document.querySelectorAll(".step").forEach(x=>x.classList.toggle("active",+x.dataset.step===step));q("#label").textContent=`STEP ${step} OF 4`;q("#bar").style.width=step*25+"%";q("#prev").classList.toggle("hidden",step===1);q("#next").textContent=step===4?"Submit Application →":"Continue →"}
-q("#prev").onclick=()=>{if(step>1){step--;render()}};q("#next").onclick=()=>{const active=document.querySelector(".step.active");if([...active.querySelectorAll("[required]")].some(x=>!x.value.trim())){active.querySelector("[required]:invalid")?.reportValidity();return}if(step<4){step++;render()}else{showOnly("done");scrollTo(0,0)}};
+q("#prev").onclick=()=>{if(step>1){step--;render()}};
+async function submitApplication(){
+ const button=q("#next");
+ button.disabled=true;button.textContent="SUBMITTING…";
+ const answers={};
+ document.querySelectorAll("#steps input,#steps select,#steps textarea").forEach(el=>{if(el.name)answers[el.name]=el.value.trim()});
+ try{
+  const response=await fetch("/api/application",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:selected,answers})});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||"Application submission failed.");
+  q("#done .notice").textContent="Your application has been received. Reference: "+result.reference+". The staff team will review it.";
+  showOnly("done");scrollTo(0,0);
+ }catch(error){alert(error.message);button.disabled=false;button.textContent="Submit Application →";}
+}
+q("#next").onclick=()=>{
+ const active=document.querySelector(".step.active");
+ const invalid=[...active.querySelectorAll("[required]")].find(x=>!x.value.trim());
+ if(invalid){invalid.reportValidity();return}
+ if(step<4){step++;render()}else{submitApplication()}
+};
