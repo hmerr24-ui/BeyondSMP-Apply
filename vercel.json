@@ -1,0 +1,14 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "appeals.beyond-smp.com"
+        }
+      ],
+      "destination": "/appeals/index.html"
+    }
+  ]
+}
