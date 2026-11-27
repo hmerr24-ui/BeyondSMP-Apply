@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080909"><title>Appeals — Beyond SMP</title>
+<meta name="description" content="Submit an appeal for a Beyond SMP moderation case.">
+<link rel="stylesheet" href="/style.css">
+<style>
+.appeal-wrap{max-width:850px;margin:auto;padding:70px 24px}.appeal-wrap h1{font-size:clamp(3.5rem,9vw,6rem);line-height:.9;margin:12px 0 20px}.appeal-form{padding:clamp(22px,5vw,42px);border:1px solid #292c2a;border-radius:16px;background:#111313}.appeal-form label{display:block;margin:18px 0;font-weight:700}.appeal-form input,.appeal-form textarea{display:block;width:100%;margin-top:8px;padding:14px;background:#0d0f0e;color:#f1f1ed;border:1px solid #383b36;border-radius:10px;font:inherit}.appeal-form textarea{min-height:170px;resize:vertical}.appeal-form button{border:0;border-radius:12px;padding:14px 22px;background:#c9a84c;color:#101110;font-weight:900;cursor:pointer}.hint{color:#b0b2ac;line-height:1.6}.appeal-result{margin-top:18px;color:#dfbf5d}
+</style></head><body>
+<header><a class="brand" href="https://beyond-smp.com"><img src="/logo.png" alt="Beyond SMP"><b>BEYOND SMP</b></a><a href="https://discord.beyond-smp.com">Discord ↗</a></header>
+<main class="appeal-wrap"><small>BEYOND SMP · PLAYER SUPPORT</small><h1>MODERATION <span>APPEALS.</span></h1>
+<p class="hint">If you believe a moderation decision on Beyond SMP was incorrect, you can submit an appeal for the staff team to review. Be respectful and explain the situation clearly.</p>
+<form class="appeal-form" id="appeal-form">
+<label>Discord username<input name="discord" maxlength="80" required placeholder="Your Discord username"></label>
+<label>Moderation case ID<input name="case_id" type="number" min="1" step="1" required placeholder="The case/reference number"></label>
+<label>Why are you appealing?<textarea name="reason" maxlength="4000" required placeholder="Explain what happened and why you believe the decision should be reviewed."></textarea></label>
+<button type="submit" id="submit">Submit Appeal →</button>
+<p class="appeal-result" id="result" aria-live="polite"></p>
+</form></main><footer>© 2026 Beyond SMP</footer>
+<script>
+document.getElementById("appeal-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const form=event.currentTarget,button=document.getElementById("submit"),result=document.getElementById("result");
+ const values=Object.fromEntries(new FormData(form).entries());
+ button.disabled=true;button.textContent="SUBMITTING…";result.textContent="";
+ try{
+  const response=await fetch("/api/appeal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Appeal could not be submitted.");
+  result.textContent="Your appeal has been submitted. Reference: "+data.reference+".";
+  form.reset();
+ }catch(error){result.textContent=error.message;button.disabled=false;button.textContent="Submit Appeal →";}
+});
+</script></body></html>
