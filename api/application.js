@@ -32,7 +32,7 @@ export default async function handler(req,res) {
   if(!process.env.DATABASE_URL || !process.env.APPLICATION_WEBHOOK_URL || !/^\d+$/.test(process.env.DISCORD_GUILD_ID||"")) return res.status(503).json({error:"Applications are temporarily unavailable. Please try again later."});
   try {
     // Re-check the applicant's current server membership and roles at submission time.
-    const memberResponse=await fetch("https://discord.com/api/users/"+user.id+"/guilds/"+process.env.DISCORD_GUILD_ID+"/member",{
+    const memberResponse=await fetch("https://discord.com/api/v10/guilds/"+process.env.DISCORD_GUILD_ID+"/members/"+user.id,{
       headers:{Authorization:"Bot "+(process.env.DISCORD_BOT_TOKEN||"")}
     });
     if(!process.env.DISCORD_BOT_TOKEN) return res.status(503).json({error:"Application membership verification is not configured yet."});
