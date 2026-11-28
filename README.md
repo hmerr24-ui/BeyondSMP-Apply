@@ -16,12 +16,11 @@ Configure these Vercel environment variables for **Production, Preview and Devel
 - `DISCORD_CLIENT_SECRET` — Discord OAuth application client secret.
 - `DISCORD_REDIRECT_URI` — `https://apply.beyond-smp.com/api/auth/callback`.
 - `DISCORD_GUILD_ID` — Beyond SMP Discord server ID.
-- `DISCORD_BOT_TOKEN` — bot token for checking the applicant's current server membership and roles at submission time. Keep this secret; never put it in frontend code.
 - `SESSION_SECRET` — a long, random secret used to sign the HttpOnly login cookie.
 - `DATABASE_URL` — existing Neon connection string.
 - `APPLICATION_WEBHOOK_URL` — existing Discord Forum webhook URL.
 
-The login callback checks that the applicant belongs to the configured Discord server and stores their Discord identity and roles in a signed, HttpOnly session cookie. The submission API re-checks membership using the bot API before saving the application.
+The login callback checks that the applicant belongs to the configured Discord server and stores their Discord identity plus an encrypted OAuth access token in the signed, HttpOnly session cookie. The submission API re-checks current membership and roles using the applicant's `guilds.members.read` OAuth grant. No Discord bot token is needed.
 
 ## Staff Portal decision notifications
 
