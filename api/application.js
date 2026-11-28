@@ -29,7 +29,14 @@ export default async function handler(req, res) {
       value: String(value || "—").slice(0, 1000) || "—",
       inline: false
     })).slice(0, 20);
-    const notice = await fetch(process.env.APPLICATION_WEBHOOK_URL, {
+    // A forum webhook needs thread_name to create a separate forum post.
+    const applicant = String(answers.minecraft || "Applicant").trim().slice(0, 70);
+    const threadName = ("Staff Application — " + applicant).slice(0, 100);
+    const webhookUrl = new URL(process.env.APPLICATION_WEBHOOK_URL);
+    webhookUrl.searchParams.set("wait", "true");
+    webhookUrl.searchParams.set("thread_name", threadName);
+
+    const notice = await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ embeds: [{
