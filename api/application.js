@@ -20,6 +20,12 @@ const questions = {
   anything:"Anything else you'd like us to know?"
 };
 const roleNames={modpack:"Modpack Maintainer",moderator:"Moderator",developer:"Developer",builder:"Builder"};
+const blockingDiscordRoles={
+  modpack:["1566588544875634768"],
+  moderator:["1497642831983153184","1569148466305966170"],
+  developer:["1576232240604651691"],
+  builder:["1576232445307523092"]
+};
 
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Method not allowed."});
@@ -40,6 +46,10 @@ export default async function handler(req,res) {
     if(memberResponse.status===401) return res.status(401).json({error:"Your Discord session expired. Please sign in again."});
     if(!memberResponse.ok) throw new Error("Discord membership verification failed: "+memberResponse.status);
     const currentMember=await memberResponse.json();
+    const memberRoleIds=new Set((currentMember.roles||[]).map(String));
+    if((blockingDiscordRoles[role]||[]).some(roleId=>memberRoleIds.has(roleId))) {
+      return res.status(403).json({error:"You already have this role. Please choose another application."});
+    }
     const db=neon(process.env.DATABASE_URL);
     await db.query("CREATE SCHEMA IF NOT EXISTS beyond_bot");
     await db.query("CREATE SEQUENCE IF NOT EXISTS beyond_bot.website_application_id_seq AS BIGINT START WITH -1 INCREMENT BY -1 MINVALUE -9223372036854775807 MAXVALUE -1");
