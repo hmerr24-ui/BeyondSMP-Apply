@@ -34,12 +34,11 @@ export default async function handler(req, res) {
     const threadName = ("Staff Application — " + applicant).slice(0, 100);
     const webhookUrl = new URL(process.env.APPLICATION_WEBHOOK_URL);
     webhookUrl.searchParams.set("wait", "true");
-    webhookUrl.searchParams.set("thread_name", threadName);
 
     const notice = await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ embeds: [{
+      body: JSON.stringify({ thread_name: threadName, embeds: [{
         title: "New website staff application",
         description: "Application WEB-" + Math.abs(id) + " is awaiting review.",
         color: 13284940,
