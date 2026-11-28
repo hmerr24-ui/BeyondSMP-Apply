@@ -1,5 +1,5 @@
 import { neon } from "@neondatabase/serverless";
-import { readSession } from "./_lib/session.js";
+import { readSession, readSessionAccessToken } from "./_lib/session.js";
 
 const questions = {
   minecraft:"What is your Minecraft username?",
@@ -24,19 +24,20 @@ const roleNames={modpack:"Modpack Maintainer",moderator:"Moderator",developer:"D
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Method not allowed."});
   const user=readSession(req);
-  if(!user) return res.status(401).json({error:"Please sign in with Discord before applying."});
+  const accessToken=readSessionAccessToken(req);
+  if(!user || !accessToken) return res.status(401).json({error:"Please sign in with Discord again before applying."});
   const {role,answers}=req.body||{};
   if(!roleNames[role] || !answers || typeof answers!=="object" || Array.isArray(answers)) return res.status(400).json({error:"Please complete the application form."});
   const required=["minecraft","age","timezone","availability","why","choose"];
   if(required.some(key=>!String(answers[key]||"").trim())) return res.status(400).json({error:"Please complete all required fields."});
   if(!process.env.DATABASE_URL || !process.env.APPLICATION_WEBHOOK_URL || !/^\d+$/.test(process.env.DISCORD_GUILD_ID||"")) return res.status(503).json({error:"Applications are temporarily unavailable. Please try again later."});
   try {
-    // Re-check the applicant's current server membership and roles at submission time.
-    const memberResponse=await fetch("https://discord.com/api/v10/guilds/"+process.env.DISCORD_GUILD_ID+"/members/"+user.id,{
-      headers:{Authorization:"Bot "+(process.env.DISCORD_BOT_TOKEN||"")}
+    // Verify current membership with the signed-in applicant's OAuth grant.
+    const memberResponse=await fetch("https://discord.com/api/v10/users/@me/guilds/"+process.env.DISCORD_GUILD_ID+"/member",{
+      headers:{Authorization:"Bearer "+accessToken}
     });
-    if(!process.env.DISCORD_BOT_TOKEN) return res.status(503).json({error:"Application membership verification is not configured yet."});
     if(memberResponse.status===404) return res.status(403).json({error:"You must be a member of the Beyond SMP Discord server to apply."});
+    if(memberResponse.status===401) return res.status(401).json({error:"Your Discord session expired. Please sign in again."});
     if(!memberResponse.ok) throw new Error("Discord membership verification failed: "+memberResponse.status);
     const currentMember=await memberResponse.json();
     const db=neon(process.env.DATABASE_URL);
@@ -46,7 +47,7 @@ export default async function handler(req,res) {
     const rows=await db.query("SELECT nextval('beyond_bot.website_application_id_seq') AS id");
     const id=Number(rows[0].id), created=Math.floor(Date.now()/1000);
     const applicantName=user.global_name||user.username;
-    const payload={...answers,role,source:"website",applicant_username:applicantName,applicant_roles:currentMember.roles||[],applicant_nick:currentMember.nick||null};
+    const payload={...answers,role,source:"website",applicant_discord_id:user.id,applicant_discord_username:user.username,applicant_username:applicantName,applicant_roles:currentMember.roles||[],applicant_nick:currentMember.nick||null};
     const formName=("Website — "+roleNames[role]).slice(0,100);
     await db.query("INSERT INTO beyond_bot.staff_applications_shared (id,guild_id,user_id,answers,created,status,form_name) VALUES ($1,$2,$3,$4::jsonb,$5,'pending',$6)",[id,process.env.DISCORD_GUILD_ID,user.id,JSON.stringify(payload),created,formName]);
     const labels=Object.entries(answers).map(([key,value])=>({
@@ -62,7 +63,7 @@ export default async function handler(req,res) {
       content:"<@"+user.id+"> has submitted a **"+roleNames[role]+"** application.",
       embeds:[{
         title:roleNames[role]+" application",
-        description:"Applicant: <@"+user.id+"> (\u0060"+applicantName+"\u0060)\nApplication WEB-"+Math.abs(id)+" is awaiting review.\n\n**To accept or deny this application, please visit https://beyond-smp.com and open the Staff Portal.**",
+        description:"Applicant: <@"+user.id+"> (\u0060"+applicantName+"\u0060)\nApplication WEB-"+Math.abs(id)+" is awaiting review.\n\n**To accept or deny this application, please visit [https://beyond-smp.com](https://beyond-smp.com).**",
         color:13284940,fields:labels,footer:{text:"Beyond SMP • Website Applications"},timestamp:new Date().toISOString()
       }]
     })});
@@ -72,11 +73,13 @@ export default async function handler(req,res) {
       return res.status(502).json({error:"Your application was saved, but the staff notification could not be sent. Please contact staff."});
     }
     const message=await notice.json();
-    const threadId=message.channel_id||null;
-    if(threadId) {
-      payload._discord_thread_id=threadId;
-      await db.query("UPDATE beyond_bot.staff_applications_shared SET answers=$1::jsonb WHERE id=$2",[JSON.stringify(payload),id]);
-    } else console.error("Discord webhook succeeded but did not return a forum thread channel ID",{application:id});
+    const threadId=message.channel_id;
+    if(!threadId) {
+      console.error("Discord webhook succeeded but did not return a forum thread channel ID",{application:id});
+      return res.status(502).json({error:"Your application was saved, but its staff forum thread could not be confirmed. Please contact staff."});
+    }
+    payload._discord_thread_id=threadId;
+    await db.query("UPDATE beyond_bot.staff_applications_shared SET answers=$1::jsonb WHERE id=$2",[JSON.stringify(payload),id]);
     return res.status(201).json({ok:true,reference:"WEB-"+Math.abs(id)});
   } catch(error) {
     console.error("Application submission failed",error);
