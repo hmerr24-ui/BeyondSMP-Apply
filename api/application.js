@@ -48,7 +48,14 @@ export default async function handler(req, res) {
         timestamp: new Date().toISOString()
       }] })
     });
-    if (!notice.ok) return res.status(502).json({ error: "Your application was saved, but the staff notification could not be sent. Please contact staff." });
+    if (!notice.ok) {
+      const discordError = await notice.text();
+      console.error("Discord application forum webhook failed", {
+        status: notice.status,
+        response: discordError.slice(0, 2000)
+      });
+      return res.status(502).json({ error: "Your application was saved, but the staff notification could not be sent. Please contact staff." });
+    }
     return res.status(201).json({ ok: true, reference: "WEB-" + Math.abs(id) });
   } catch (error) {
     console.error("Application submission failed", error);
