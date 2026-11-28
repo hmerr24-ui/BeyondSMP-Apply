@@ -20,7 +20,7 @@ export default async function handler(req,res) {
     const profile=await profileResponse.json(), member=await memberResponse.json();
     const user={id:profile.id,username:profile.username,global_name:profile.global_name||profile.username,avatar:profile.avatar||null,roles:member.roles||[],nick:member.nick||null};
     res.setHeader("Set-Cookie",[
-      makeCookie("beyond_session",createSession(user),7*24*60*60),
+      makeCookie("beyond_session",createSession(user,token.access_token),7*24*60*60),
       makeCookie("beyond_oauth_state","",0)
     ]);
     return res.redirect(302,"/");
